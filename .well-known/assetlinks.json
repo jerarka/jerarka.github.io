@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.tucromi.app",
+      "sha256_cert_fingerprints": [
+        "41:E7:DA:53:67:C2:4E:F4:55:EF:0A:DE:25:75:95:00:E4:0F:A6:4F:D2:C9:AB:29:25:28:00:54:99:1C:BF:DA",
+        "BE:C1:36:0E:2D:31:62:D2:E3:9A:C0:31:20:BA:3E:6C:43:84:8C:62:1D:1F:08:AE:33:0B:5E:90:84:4E:84:73",
+        "A0:54:ED:C4:C0:64:D0:34:23:F1:48:68:C7:C7:72:1C:1F:C1:25:05:21:20:88:EA:31:F8:D8:71:2D:38:BD:B3"
+      ]
+    }
+  }
+]

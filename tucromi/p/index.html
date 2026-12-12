@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A3D6B">
+<!-- A shared point is a coordinate somebody sent to somebody else. Nothing here
+     is worth an index entry, and the URL carries the place the rider looked at. -->
+<meta name="robots" content="noindex">
+<title>Punto compartido · Tu Cromi</title>
+<meta name="description" content="Abre este punto en Tu Cromi o copia las coordenadas para pegarlas en Origen o Destino.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Punto compartido · Tu Cromi">
+<meta property="og:description" content="Abre este punto en Tu Cromi o copia las coordenadas para pegarlas en Origen o Destino.">
+<style>
+  :root {
+    --brand: #0A3D6B;
+    --brand-pressed: #072A4A;
+    --ink: #16202B;
+    --muted: #5B6B7C;
+    --line: #E1E7EE;
+    --surface: #FFFFFF;
+    --page: #EFF3F8;
+    --radius: 16px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  /* The page is one small file with no framework, so every rule here is
+     deliberate: no external font, no reset library, no box that moves. */
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--page);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 29rem;
+    margin: 0 auto;
+    padding:
+      calc(1.5rem + env(safe-area-inset-top))
+      calc(1.25rem + env(safe-area-inset-right))
+      calc(1.5rem + env(safe-area-inset-bottom))
+      calc(1.25rem + env(safe-area-inset-left));
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.25rem 1.25rem;
+    box-shadow:
+      0 1px 2px rgba(10, 61, 107, .05),
+      0 12px 32px -12px rgba(10, 61, 107, .18);
+  }
+
+  .brand {
+    margin: 0 0 .75rem;
+    color: var(--brand);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+
+  .place {
+    margin: 0 0 .5rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .coords {
+    margin: 0 0 1.5rem;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .hint {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: .625rem;
+  }
+
+  .btn {
+    display: block;
+    width: 100%;
+    padding: .875rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    font: inherit;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, transform .06s ease;
+  }
+
+  .btn:active { transform: scale(.985); }
+
+  .btn:focus-visible {
+    outline: 3px solid #8AB4E0;
+    outline-offset: 2px;
+  }
+
+  .btn--primary {
+    background: var(--brand);
+    color: #FFFFFF;
+  }
+
+  .btn--primary:active { background: var(--brand-pressed); }
+
+  .btn--secondary {
+    background: var(--surface);
+    border-color: #C6D3E1;
+    color: var(--brand);
+  }
+
+  .btn--secondary:active { background: #F4F8FC; }
+
+  .btn--quiet {
+    padding: .5rem 1rem;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .btn--quiet:active { color: var(--brand); }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <!-- The whole detail block ships hidden: it is revealed only after the `c`
+       parameter has been validated, so an invalid link never shows a name, a
+       coordinate or a button that would act on nothing. -->
+  <section class="card" id="detail" hidden>
+    <p class="brand">Tu Cromi</p>
+    <h1 class="place" id="place">Ubicación</h1>
+    <p class="coords" id="coords">—</p>
+    <div class="actions">
+      <a class="btn btn--primary" id="open-app" href="#">Abrir en Tu Cromi</a>
+      <button class="btn btn--secondary" id="copy" type="button" aria-live="polite">Copiar coordenadas</button>
+      <a class="btn btn--quiet" id="download"
+         href="https://play.google.com/store/apps/details?id=com.tucromi.app"
+         target="_blank" rel="noopener">Descargar Tu Cromi</a>
+    </div>
+  </section>
+
+  <section class="card" id="invalid" hidden>
+    <p class="brand">Tu Cromi</p>
+    <h1 class="place">Este enlace no es válido</h1>
+    <p class="hint">Pide que te compartan el punto de nuevo desde la aplicación.</p>
+  </section>
+
+</main>
+<script>
+(function () {
+  'use strict';
+
+  var DEFAULT_PLACE = 'Ubicación';
+  var COPY_IDLE = 'Copiar coordenadas';
+  var COPY_DONE = 'Copiado';
+  var COPY_FAILED = 'No se pudo copiar';
+  var COPY_RESET_MS = 1800;
+
+  var detail = document.getElementById('detail');
+  var invalid = document.getElementById('invalid');
+  var placeNode = document.getElementById('place');
+  var coordsNode = document.getElementById('coords');
+  var openApp = document.getElementById('open-app');
+  var copyButton = document.getElementById('copy');
+
+  var resetTimer = 0;
+
+  /// Reads one coordinate. The shape is checked before the value because
+  /// `Number('')` is 0 and `Number(' ')` is 0: an empty side of the pair would
+  /// otherwise pass as a real coordinate at the Gulf of Guinea.
+  function parseNumber(raw) {
+    var text = String(raw).trim();
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return null;
+    var value = Number(text);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  /// Returns the point the query asks for, or null for anything this page
+  /// cannot honour. Null covers a missing pair and a malformed one alike: both
+  /// end in the same neutral state, and neither is worth a different message.
+  function readPoint(search) {
+    var params = new URLSearchParams(search);
+
+    var raw = params.get('c');
+    if (raw === null) return null;
+
+    var parts = raw.split(',');
+    if (parts.length !== 2) return null;
+
+    var lat = parseNumber(parts[0]);
+    var lng = parseNumber(parts[1]);
+    if (lat === null || lng === null) return null;
+
+    // Out of range is a malformed link, not a point in the sea. The app applies
+    // the same two bounds to the same pair before it commits a destination.
+    if (lat < -90 || lat > 90) return null;
+    if (lng < -180 || lng > 180) return null;
+
+    var label = (params.get('label') || '').trim();
+    return [lat, lng, label === '' ? null : label];
+  }
+
+  /// Copies [text] and answers whether it worked.
+  ///
+  /// The Clipboard API is the right tool and this page is a secure context, but
+  /// embedded browsers (an in-app webview with clipboard permissions withheld)
+  /// have been known to answer the call without doing anything, so a failure
+  /// falls back to the selection trick instead of reporting a false success.
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(
+        function () { return true; },
+        function () { return legacyCopy(text); }
+      );
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function legacyCopy(text) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '0';
+    area.style.left = '0';
+    area.style.width = '1px';
+    area.style.height = '1px';
+    area.style.padding = '0';
+    area.style.border = '0';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, text.length);
+
+    var copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch (error) {
+      copied = false;
+    }
+    document.body.removeChild(area);
+    return copied;
+  }
+
+  function flashCopyButton(message) {
+    window.clearTimeout(resetTimer);
+    copyButton.textContent = message;
+    resetTimer = window.setTimeout(function () {
+      copyButton.textContent = COPY_IDLE;
+    }, COPY_RESET_MS);
+  }
+
+  function show(lat, lng, label) {
+    // Four decimals, exactly what `coordinateLabel` prints in the app: the pair
+    // the rider copies here is the pair the app reads back from Origen/Destino.
+    var flatLat = lat.toFixed(4);
+    var flatLng = lng.toFixed(4);
+
+    // textContent, never innerHTML. `label` is whatever the sender put in the
+    // URL, and a shared name must not be able to become markup here.
+    placeNode.textContent = label === null ? DEFAULT_PLACE : label;
+    coordsNode.textContent = flatLat + ', ' + flatLng;
+
+    // The custom scheme is what the app registers for a point; the pair travels
+    // without the space because that is the shape its parser expects.
+    var scheme = 'tucromi://point/' + flatLat + ',' + flatLng;
+    if (label !== null) {
+      scheme += '?label=' + encodeURIComponent(label);
+    }
+    openApp.setAttribute('href', scheme);
+
+    copyButton.textContent = COPY_IDLE;
+    copyButton.addEventListener('click', function () {
+      copyText(coordsNode.textContent).then(function (copied) {
+        flashCopyButton(copied ? COPY_DONE : COPY_FAILED);
+      });
+    });
+
+    detail.hidden = false;
+    invalid.hidden = true;
+  }
+
+  var point = readPoint(window.location.search);
+  if (point === null) {
+    invalid.hidden = false;
+  } else {
+    show(point[0], point[1], point[2]);
+  }
+})();
+</script>
+</body>
+</html>
