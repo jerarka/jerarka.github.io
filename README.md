@@ -83,6 +83,29 @@ What it guarantees:
 - `Abrir en Tu Cromi` points at `tucromi://point/<lat>,<lng>[?label=…]`, the
   only deep-link transport that needs no verification at all.
 
+### When the app is not installed
+
+A bare custom-scheme link is a trap: the browser finds no handler, leaves the
+page on an error, and the coordinate the rider was reading is gone. On Android
+the button therefore points at an `intent://` URL instead:
+
+```
+intent://point/<lat>,<lng>[?label=…]#Intent;scheme=tucromi;package=com.tucromi.app;S.browser_fallback_url=<encoded Play URL>;end
+```
+
+Chrome hands the same URI to the app, and when nothing installed can take it,
+loads `S.browser_fallback_url` - the Play listing - instead of an error page.
+No detection heuristic is involved, which is the point: a page cannot reliably
+ask a browser whether a scheme has a handler, and the visibility tricks people
+use answer "no" for a slow app start too.
+
+Two constraints on that fallback, both easy to break and both silent: the value
+has to be a percent-encoded http(s) address, and it only fires from a real tap.
+A `market://` URL is dropped, and so is one assigned from a timer.
+
+Elsewhere the plain scheme stays. iOS has no handler and no mechanism a page can
+use to find out, which is exactly what `Copiar coordenadas` is for.
+
 Open Graph tags are static, so a WhatsApp preview shows the same title for every
 shared point. That is a property of the format, not an oversight: the page is
 one file, and its bytes cannot depend on the query.

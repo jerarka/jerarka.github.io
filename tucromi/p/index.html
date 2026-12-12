@@ -174,6 +174,11 @@
 (function () {
   'use strict';
 
+  var SCHEME = 'tucromi';
+  var SCHEME_ROOT = SCHEME + '://';
+  var PACKAGE = 'com.tucromi.app';
+  var PLAY_STORE = 'https://play.google.com/store/apps/details?id=' + PACKAGE;
+
   var DEFAULT_PLACE = 'Ubicación';
   var COPY_IDLE = 'Copiar coordenadas';
   var COPY_DONE = 'Copiado';
@@ -274,6 +279,30 @@
     }, COPY_RESET_MS);
   }
 
+  /// The href for "Abrir en Tu Cromi".
+  ///
+  /// The custom scheme alone is a trap when the app is not installed: the
+  /// browser finds no handler, leaves the page on an error, and the coordinate
+  /// the rider was reading is gone. Android has an answer for exactly this -
+  /// `intent://` hands the same URI to the app and, when nothing installed can
+  /// take it, loads `S.browser_fallback_url` instead. The fallback has to be a
+  /// percent-encoded http(s) address and only fires from a real tap.
+  ///
+  /// No detection heuristic is involved, which is the point: there is no
+  /// reliable way to ask a browser whether a scheme has a handler, and the
+  /// visibility tricks people use answer "no" for slow app starts too.
+  ///
+  /// Elsewhere the plain scheme stays. iOS has no handler and no fallback
+  /// mechanism a page can use, which is what "Copiar coordenadas" is for.
+  function openHref(uri) {
+    if (!/Android/i.test(navigator.userAgent)) return uri;
+    return 'intent://' + uri.slice(SCHEME_ROOT.length) +
+      '#Intent;scheme=' + SCHEME +
+      ';package=' + PACKAGE +
+      ';S.browser_fallback_url=' + encodeURIComponent(PLAY_STORE) +
+      ';end';
+  }
+
   function show(lat, lng, label) {
     // Four decimals, exactly what `coordinateLabel` prints in the app: the pair
     // the rider copies here is the pair the app reads back from Origen/Destino.
@@ -286,12 +315,14 @@
     coordsNode.textContent = flatLat + ', ' + flatLng;
 
     // The custom scheme is what the app registers for a point; the pair travels
-    // without the space because that is the shape its parser expects.
-    var scheme = 'tucromi://point/' + flatLat + ',' + flatLng;
+    // without the space because that is the shape its parser expects. The label
+    // is encoded here, before the intent wrapper is built around it, so a `;`
+    // or a `#` in a place name cannot end the intent early.
+    var scheme = SCHEME_ROOT + 'point/' + flatLat + ',' + flatLng;
     if (label !== null) {
       scheme += '?label=' + encodeURIComponent(label);
     }
-    openApp.setAttribute('href', scheme);
+    openApp.setAttribute('href', openHref(scheme));
 
     copyButton.textContent = COPY_IDLE;
     copyButton.addEventListener('click', function () {
